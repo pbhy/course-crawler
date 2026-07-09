@@ -20,6 +20,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=Path,
         help="Directory where completed Excel files will be written.",
     )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Do not fetch course websites; only transform input Excel fields.",
+    )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=15.0,
+        help="Seconds to wait for each course page request.",
+    )
     return parser.parse_args(argv)
 
 
@@ -45,7 +56,12 @@ def main(argv: list[str] | None = None) -> int:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     for input_file in input_files:
         output_path = default_output_path(input_file, args.output_dir)
-        row_count, source_count = enrich_workbook(input_file, output_path)
+        row_count, source_count = enrich_workbook(
+            input_file,
+            output_path,
+            fetch_web=not args.offline,
+            timeout=args.timeout,
+        )
         print(
             f"Wrote {output_path} with {row_count} course rows "
             f"and {source_count} field source rows."

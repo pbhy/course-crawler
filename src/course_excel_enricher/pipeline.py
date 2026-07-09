@@ -1,8 +1,11 @@
 from pathlib import Path
 
+from .extractors import extract_course_fields
 from .excel_io import read_input_rows, write_output_workbook
 from .fields import OUTPUT_COLUMNS
+from .models import ExtractedValue
 from .sources import FieldSource
+from .web import fetch_url_text
 
 COPIED_INPUT_FIELDS = [
     "Affiliation School",
@@ -73,13 +76,76 @@ def build_input_field_sources(
     return sources
 
 
-def enrich_workbook(input_path: Path, output_path: Path) -> tuple[int, int]:
+def apply_extracted_values(
+    output_row: dict[str, str],
+    input_row: dict[str, str],
+    extracted_values: list[ExtractedValue],
+    output_row_number: int,
+) -> list[FieldSource]:
+    field_sources: list[FieldSource] = []
+    affiliation_school = input_row.get("Affiliation School", "")
+    course_name = input_row.get("Course Name", "")
+    course_website = input_row.get("Course Website", "")
+
+    for extracted in extracted_values:
+        if extracted.field_name not in output_row:
+            continue
+        if output_row.get(extracted.field_name):
+            continue
+        if not extracted.value:
+            continue
+
+        output_row[extracted.field_name] = extracted.value
+        field_sources.append(
+            FieldSource(
+                output_row=output_row_number,
+                affiliation_school=affiliation_school,
+                course_name=course_name,
+                course_website=course_website,
+                field_name=extracted.field_name,
+                field_value=extracted.value,
+                source_url=extracted.source_url,
+                source_type=extracted.source_type,
+                extracted_text=extracted.extracted_text,
+            )
+        )
+
+    return field_sources
+
+
+def extract_from_course_page(
+    input_row: dict[str, str], timeout: float
+) -> list[ExtractedValue]:
+    course_url = input_row.get("Course Website", "")
+    if not course_url.lower().startswith(("http://", "https://")):
+        return []
+
+    try:
+        text = fetch_url_text(course_url, timeout=timeout)
+    except RuntimeError:
+        return []
+
+    return extract_course_fields(text, course_url)
+
+
+def enrich_workbook(
+    input_path: Path,
+    output_path: Path,
+    *,
+    fetch_web: bool = True,
+    timeout: float = 15.0,
+) -> tuple[int, int]:
     input_rows = read_input_rows(input_path)
     output_rows: list[dict[str, str]] = []
     field_sources: list[FieldSource] = []
 
     for index, input_row in enumerate(input_rows, start=2):
         output_row = build_base_output_row(input_row)
+        if fetch_web:
+            extracted_values = extract_from_course_page(input_row, timeout)
+            field_sources.extend(
+                apply_extracted_values(output_row, input_row, extracted_values, index)
+            )
         output_rows.append(output_row)
         field_sources.extend(build_input_field_sources(input_row, index))
 
