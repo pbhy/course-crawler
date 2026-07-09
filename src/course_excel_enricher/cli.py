@@ -2,6 +2,7 @@ import argparse
 from pathlib import Path
 
 from .pipeline import default_output_path, enrich_workbook
+from .school_sources import load_school_sources
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -31,6 +32,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=15.0,
         help="Seconds to wait for each course page request.",
     )
+    parser.add_argument(
+        "--school-sources",
+        type=Path,
+        help="Optional JSON file with school-level official pages to reuse.",
+    )
+    parser.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=Path(".course-page-cache"),
+        help="Directory used to cache fetched page text.",
+    )
+    parser.add_argument(
+        "--max-workers",
+        type=int,
+        default=8,
+        help="Maximum number of page requests to run in parallel.",
+    )
     return parser.parse_args(argv)
 
 
@@ -53,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"No .xlsx files found in {args.input}")
         return 1
 
+    school_sources = load_school_sources(args.school_sources)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     for input_file in input_files:
         output_path = default_output_path(input_file, args.output_dir)
@@ -61,6 +80,9 @@ def main(argv: list[str] | None = None) -> int:
             output_path,
             fetch_web=not args.offline,
             timeout=args.timeout,
+            school_sources=school_sources,
+            cache_dir=args.cache_dir if not args.offline else None,
+            max_workers=args.max_workers,
         )
         print(
             f"Wrote {output_path} with {row_count} course rows "

@@ -1,0 +1,16 @@
+{
+  "Example University": {
+    "tuition": [
+      "https://example.edu/international/tuition-fees"
+    ],
+    "english": [
+      "https://example.edu/admissions/english-language-requirements"
+    ],
+    "academic": [
+      "https://example.edu/admissions/country-specific-requirements"
+    ],
+    "deadlines": [
+      "https://example.edu/admissions/application-deadlines"
+    ]
+  }
+}

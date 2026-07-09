@@ -44,21 +44,29 @@ MONTH_PATTERN = re.compile(
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
 
 
-def extract_course_fields(text: str, source_url: str) -> list[ExtractedValue]:
+ACADEMIC_REGIONS = ["India", "Nepal", "Sri Lanka", "Pakistan", "Bangladesh"]
+
+
+def extract_course_fields(
+    text: str, source_url: str, source_type: str = "course_page"
+) -> list[ExtractedValue]:
     lines = _expand_lines(text)
     values: list[ExtractedValue] = []
 
-    values.extend(_extract_intake(lines, source_url))
-    values.extend(_extract_application_deadline(lines, source_url))
-    values.extend(_extract_tuition(lines, source_url))
-    values.extend(_extract_duration(lines, source_url))
-    values.extend(_extract_introduction(lines, source_url))
-    values.extend(_extract_english_grades(lines, source_url))
+    values.extend(_extract_intake(lines, source_url, source_type))
+    values.extend(_extract_application_deadline(lines, source_url, source_type))
+    values.extend(_extract_tuition(lines, source_url, source_type))
+    values.extend(_extract_duration(lines, source_url, source_type))
+    values.extend(_extract_introduction(lines, source_url, source_type))
+    values.extend(_extract_english_grades(lines, source_url, source_type))
+    values.extend(_extract_academic_grades(lines, source_url, source_type))
 
     return values
 
 
-def _extract_intake(lines: list[str], source_url: str) -> list[ExtractedValue]:
+def _extract_intake(
+    lines: list[str], source_url: str, source_type: str
+) -> list[ExtractedValue]:
     snippet = _first_relevant_line(
         lines,
         include=("intake", "start date", "entry term", "term", "available"),
@@ -73,7 +81,7 @@ def _extract_intake(lines: list[str], source_url: str) -> list[ExtractedValue]:
             "Intake Description",
             snippet,
             source_url,
-            "course_page",
+            source_type,
             snippet,
         )
     ]
@@ -84,7 +92,7 @@ def _extract_intake(lines: list[str], source_url: str) -> list[ExtractedValue]:
                 "Intake Month",
                 ",".join(months),
                 source_url,
-                "course_page",
+                source_type,
                 snippet,
             ),
         )
@@ -92,7 +100,7 @@ def _extract_intake(lines: list[str], source_url: str) -> list[ExtractedValue]:
 
 
 def _extract_application_deadline(
-    lines: list[str], source_url: str
+    lines: list[str], source_url: str, source_type: str
 ) -> list[ExtractedValue]:
     snippet = _first_relevant_line(
         lines,
@@ -108,7 +116,7 @@ def _extract_application_deadline(
             "Application Time Description",
             snippet,
             source_url,
-            "course_page",
+            source_type,
             snippet,
         )
     ]
@@ -119,14 +127,16 @@ def _extract_application_deadline(
                 "Application Month",
                 ",".join(months),
                 source_url,
-                "course_page",
+                source_type,
                 snippet,
             ),
         )
     return values
 
 
-def _extract_tuition(lines: list[str], source_url: str) -> list[ExtractedValue]:
+def _extract_tuition(
+    lines: list[str], source_url: str, source_type: str
+) -> list[ExtractedValue]:
     snippet = _first_relevant_line(
         lines,
         include=("tuition", "fees", "fee"),
@@ -140,18 +150,20 @@ def _extract_tuition(lines: list[str], source_url: str) -> list[ExtractedValue]:
         return []
 
     return [
-        ExtractedValue("Course tuition", amount, source_url, "course_page", snippet),
+        ExtractedValue("Course tuition", amount, source_url, source_type, snippet),
         ExtractedValue(
             "Course tuition Description",
             snippet,
             source_url,
-            "course_page",
+            source_type,
             snippet,
         ),
     ]
 
 
-def _extract_duration(lines: list[str], source_url: str) -> list[ExtractedValue]:
+def _extract_duration(
+    lines: list[str], source_url: str, source_type: str
+) -> list[ExtractedValue]:
     snippet = _first_relevant_line(
         lines,
         include=("duration", "length", "program length", "time to complete"),
@@ -169,20 +181,22 @@ def _extract_duration(lines: list[str], source_url: str) -> list[ExtractedValue]
             "Total Duration (Years)",
             years,
             source_url,
-            "course_page",
+            source_type,
             snippet,
         ),
         ExtractedValue(
             "Duration Description",
             snippet,
             source_url,
-            "course_page",
+            source_type,
             snippet,
         ),
     ]
 
 
-def _extract_introduction(lines: list[str], source_url: str) -> list[ExtractedValue]:
+def _extract_introduction(
+    lines: list[str], source_url: str, source_type: str
+) -> list[ExtractedValue]:
     for line in lines:
         lower = line.lower()
         if len(line) < 80:
@@ -199,14 +213,16 @@ def _extract_introduction(lines: list[str], source_url: str) -> list[ExtractedVa
                     "Introduction",
                     sentence,
                     source_url,
-                    "course_page",
+                    source_type,
                     line,
                 )
             ]
     return []
 
 
-def _extract_english_grades(lines: list[str], source_url: str) -> list[ExtractedValue]:
+def _extract_english_grades(
+    lines: list[str], source_url: str, source_type: str
+) -> list[ExtractedValue]:
     joined = " ".join(lines)
     exam_patterns = [
         ("IELTS", re.compile(r"\bIELTS\b.{0,160}?(?:overall\s*)?(\d(?:\.\d)?)", re.I)),
@@ -242,8 +258,45 @@ def _extract_english_grades(lines: list[str], source_url: str) -> list[Extracted
                         field_name,
                         value,
                         source_url,
-                        "course_page",
+                        source_type,
                         snippet,
+                    )
+                )
+        grade_index += 1
+
+    return results
+
+
+def _extract_academic_grades(
+    lines: list[str], source_url: str, source_type: str
+) -> list[ExtractedValue]:
+    results: list[ExtractedValue] = []
+    grade_index = 1
+
+    for region in ACADEMIC_REGIONS:
+        line = _first_region_line(lines, region)
+        if not line or grade_index > 5:
+            continue
+
+        prefix = f"Academic Grade {grade_index}"
+        score = _extract_academic_score(line)
+        credential_type = _extract_academic_type(line)
+        field_values = {
+            f"{prefix} Region": region,
+            f"{prefix} Type": credential_type,
+            f"{prefix} Score": score,
+            f"{prefix} Description": line,
+        }
+
+        for field_name, value in field_values.items():
+            if value:
+                results.append(
+                    ExtractedValue(
+                        field_name,
+                        value,
+                        source_url,
+                        source_type,
+                        line,
                     )
                 )
         grade_index += 1
@@ -261,6 +314,40 @@ def _first_relevant_line(
         ):
             return line
     return ""
+
+
+def _first_region_line(lines: list[str], region: str) -> str:
+    region_lower = region.lower()
+    for index, line in enumerate(lines):
+        if region_lower not in line.lower():
+            continue
+        if _looks_like_requirement_line(line):
+            return line
+        if index + 1 < len(lines):
+            combined = f"{line} {lines[index + 1]}"
+            if _looks_like_requirement_line(combined):
+                return combined
+        return line
+    return ""
+
+
+def _looks_like_requirement_line(line: str) -> bool:
+    lower = line.lower()
+    return any(
+        token in lower
+        for token in (
+            "%",
+            "minimum",
+            "required",
+            "require",
+            "certificate",
+            "grade",
+            "secondary",
+            "bachelor",
+            "division",
+            "gpa",
+        )
+    )
 
 
 def _expand_lines(text: str) -> list[str]:
@@ -344,6 +431,40 @@ def _extract_band_scores(text: str) -> dict[str, str]:
         if match:
             scores[band] = match.group(1)
     return scores
+
+
+def _extract_academic_score(text: str) -> str:
+    percent_match = re.search(r"(\d{2,3}(?:\.\d+)?)\s*%", text)
+    if percent_match:
+        return percent_match.group(1)
+
+    score_match = re.search(
+        r"\b(?:minimum|score|average|grade|gpa)\D{0,20}(\d{1,3}(?:\.\d+)?)\b",
+        text,
+        re.IGNORECASE,
+    )
+    if score_match:
+        return score_match.group(1)
+
+    return ""
+
+
+def _extract_academic_type(text: str) -> str:
+    known_types = [
+        "Higher Secondary Certificate",
+        "All India Senior School Certificate",
+        "Indian School Certificate",
+        "Senior Secondary Certificate",
+        "Intermediate Certificate",
+        "Higher Secondary School Certificate",
+        "Bachelor's degree",
+        "Bachelor degree",
+    ]
+    lower = text.lower()
+    for credential in known_types:
+        if credential.lower() in lower:
+            return credential
+    return ""
 
 
 def _compact_snippet(text: str, start: int, end: int, padding: int = 120) -> str:

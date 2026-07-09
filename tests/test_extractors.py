@@ -42,6 +42,28 @@ class ExtractorTests(unittest.TestCase):
         self.assertNotIn("Application Time Description", values)
         self.assertEqual(values["Intake Month"], "9")
 
+    def test_extracts_academic_country_requirements(self) -> None:
+        text = """
+        Country-specific requirements
+        India: Higher Secondary Certificate with minimum 75%.
+        Nepal: Higher Secondary Education Board Certificate required.
+        Pakistan: Higher Secondary School Certificate with 70%.
+        """
+        values = {
+            value.field_name: value.value
+            for value in extract_course_fields(
+                text,
+                "https://example.edu/country-requirements",
+                "school_academic_requirements",
+            )
+        }
+
+        self.assertEqual(values["Academic Grade 1 Region"], "India")
+        self.assertEqual(values["Academic Grade 1 Type"], "Higher Secondary Certificate")
+        self.assertEqual(values["Academic Grade 1 Score"], "75")
+        self.assertEqual(values["Academic Grade 2 Region"], "Nepal")
+        self.assertEqual(values["Academic Grade 3 Region"], "Pakistan")
+
 
 if __name__ == "__main__":
     unittest.main()
