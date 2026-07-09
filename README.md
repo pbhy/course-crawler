@@ -14,6 +14,14 @@
 
 ## 使用方式
 
+第一次使用前，在项目目录安装依赖和命令行工具：
+
+```bash
+python -m pip install -e .
+```
+
+然后运行：
+
 ```bash
 python -m course_excel_enricher --input path/to/input.xlsx --output-dir outputs
 ```
@@ -53,3 +61,9 @@ python -m course_excel_enricher --input path/to/input.xlsx --output-dir outputs 
 ```
 
 本项目依赖 `openpyxl` 读写 Excel。网页抓取和文本解析使用 Python 标准库。
+
+## 测试
+
+```bash
+python -m unittest discover -s tests
+```
