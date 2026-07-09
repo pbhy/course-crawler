@@ -14,22 +14,48 @@
 
 ## 使用方式
 
-第一次使用前，在项目目录安装依赖和命令行工具：
+## 安装 uv
+
+如果本机还没有 `uv`，可以任选一种方式安装：
 
 ```bash
-python -m pip install -e .
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-然后运行：
+macOS 也可以用 Homebrew：
 
 ```bash
-python -m course_excel_enricher --input path/to/input.xlsx --output-dir outputs
+brew install uv
+```
+
+安装后检查版本：
+
+```bash
+uv --version
+```
+
+## 安装项目
+
+第一次使用前，在项目目录同步依赖：
+
+```bash
+uv sync
+```
+
+这会创建本项目专用的 `.venv`，并安装 `openpyxl` 等依赖。
+
+## 运行项目
+
+处理单个 Excel：
+
+```bash
+uv run enrich-courses --input path/to/input.xlsx --output-dir outputs
 ```
 
 也可以处理文件夹：
 
 ```bash
-python -m course_excel_enricher --input path/to/input_folder --output-dir outputs
+uv run enrich-courses --input path/to/input_folder --output-dir outputs
 ```
 
 如需加入学校通用页面，先参考 `examples/school_sources.example.json` 创建配置文件：
@@ -48,7 +74,7 @@ python -m course_excel_enricher --input path/to/input_folder --output-dir output
 然后运行：
 
 ```bash
-python -m course_excel_enricher \
+uv run enrich-courses \
   --input path/to/input_folder \
   --output-dir outputs \
   --school-sources path/to/school_sources.json
@@ -57,7 +83,7 @@ python -m course_excel_enricher \
 如需只做模板转换、不访问网站：
 
 ```bash
-python -m course_excel_enricher --input path/to/input.xlsx --output-dir outputs --offline
+uv run enrich-courses --input path/to/input.xlsx --output-dir outputs --offline
 ```
 
 本项目依赖 `openpyxl` 读写 Excel。网页抓取和文本解析使用 Python 标准库。
@@ -65,5 +91,5 @@ python -m course_excel_enricher --input path/to/input.xlsx --output-dir outputs 
 ## 测试
 
 ```bash
-python -m unittest discover -s tests
+uv run python -m unittest discover -s tests
 ```
